@@ -1,18 +1,16 @@
-# 🛒 SmartCart AI: Grocery Store RAG Agent
+# Asian Grocery AI Assistant
 
-SmartCart AI is an intelligent, context-aware digital assistant designed for an Asian grocery store. Built using a **Retrieval-Augmented Generation (RAG)** architecture, the agent answers customer queries with high precision by sourcing real-time product data dynamically synced from a Google Sheet.
+Market Basket is a FastAPI grocery shop and basket analytics dashboard backed by PostgreSQL. Customers can search the catalog, ask about availability and pairings, and place orders. Staff can manage stock and orders, import data, and explore historical shopping patterns.
 
-The assistant is backed by an analytical, detail-oriented persona that strictly adheres to safety guardrails (filtering out toxic language) and remains bound to company-specific product data.
+## Run a catalog search locally
 
-## ✨ Key Features
-* **Dynamic Sheet Ingestion:** Seamlessly streams and processes inventory, brands, categories, and pack sizes directly from a Google Sheets CSV export.
-* **Semantic Product Search:** Embeds product information using HuggingFace's `all-MiniLM-L6-v2` and indexes it into a high-performance local **FAISS Vector Store**.
-* **Autonomous Tool-Calling Agent:** Powered by **LangChain** and **Groq (Llama 3.3)**, the agent autonomously decides when to trigger the `search_products` tool based on natural language user queries.
-* **Built-in Guardrails:** Programmed to politely decline inappropriate language and gracefully redirect off-topic questions back to the store's inventory data.
+Use Python 3.11 or later. The standalone assistant can search the bundled catalog without an API key or database.
 
-## 🛠️ Tech Stack
-* **LLM Orchestration:** LangChain (Agents, Tools, Expression Language)
-* **Inference Engine:** Groq Cloud (`llama-3.3-70b-versatile`)
-* **Vector Database:** FAISS (Facebook AI Similarity Search)
-* **Embeddings:** HuggingFace Transformers (`sentence-transformers`)
-* **Data Pipelines:** Pandas
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python rag_search_agent.py --offline "Which brands carry 10 kg atta?"
+```
+
+See the [Market Basket guide](basket_app/README.md) for Supabase setup, the browser app, Google Sheets imports, and tests.

@@ -1,0 +1,2 @@
+"""Supermarket basket analytics application."""
+

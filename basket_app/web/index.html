@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f2">
+    <title>Market Basket</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="auth-page" id="authPage" hidden>
+      <section class="auth-card panel">
+        <div class="brand auth-brand"><span class="brand-mark">m<span>.</span></span><span class="brand-copy">market<span>basket</span></span></div>
+        <h1 id="authTitle">Sign in<span class="heading-dot">.</span></h1>
+        <form id="authForm" class="dialog-form">
+          <label>Username<input name="username" autocomplete="username" maxlength="32" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+          <p id="authMessage" class="form-message" aria-live="polite"></p>
+          <button type="submit" class="button button-green" id="authSubmit">Sign in</button>
+          <button type="button" class="button button-light" id="authToggle" hidden>Create customer account</button>
+        </form>
+      </section>
+    </main>
+    <aside class="sidebar" id="sidebar" hidden>
+      <a class="brand" href="/" aria-label="Market Basket home">
+        <span class="brand-mark">m<span>.</span></span>
+        <span class="brand-copy">market<span>basket intelligence</span></span>
+      </a>
+      <div class="workspace-label" id="workspaceLabel">WORKSPACE</div>
+      <nav class="navigation" aria-label="Main navigation">
+        <a class="nav-link" data-access="staff" href="#overview"><span class="nav-icon">◫</span> Overview</a>
+        <a class="nav-link" data-access="staff" href="#records"><span class="nav-icon">▤</span> Basket records</a>
+        <a class="nav-link" data-access="staff" href="#insights"><span class="nav-icon">⌘</span> Item insights</a>
+        <a class="nav-link" href="#catalog"><span class="nav-icon">▦</span> Products</a>
+        <a class="nav-link" href="#assistant"><span class="nav-icon">✳</span> Basket assistant</a>
+        <a class="nav-link" data-access="customer" href="#cart"><span class="nav-icon">⌑</span> Basket <span id="cartNavCount"></span></a>
+        <a class="nav-link" href="#orderHistory"><span class="nav-icon">▤</span> <span id="ordersNav">Orders</span></a>
+        <a class="nav-link" data-access="admin" href="#accounts"><span class="nav-icon">♙</span> Accounts</a>
+        <a class="nav-link" data-access="admin" href="#dataTools"><span class="nav-icon">⇩</span> Data tools</a>
+        <a class="nav-link" data-access="admin" href="#resourceHistory"><span class="nav-icon">◷</span> Resource history</a>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="data-card">
+        <span class="data-pulse"></span>
+        <div><strong id="profileUsername"></strong><small id="profileRole"></small></div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="dashboard" hidden>
+      <header class="topbar">
+        <div class="breadcrumb"><strong id="workspaceTitle">Market Basket</strong></div>
+        <div class="top-actions">
+          <button class="button button-light" id="passwordButton">Change password</button>
+          <button class="button button-dark" id="signOutButton">Sign out</button>
+        </div>
+      </header>
+
+      <div class="page">
+        <section class="page-heading shop-heading" data-access="customer">
+          <div><h1>Shop groceries<span class="heading-dot">.</span></h1><p class="subtitle">Check stock, build a basket and place an order.</p></div>
+          <a href="#cart" class="button button-dark">View basket</a>
+        </section>
+        <section class="page-heading" data-access="staff" id="overview">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> HISTORICAL PAI DATASET</div>
+            <h1>Basket overview<span class="heading-dot">.</span></h1>
+            <p class="subtitle">Explore product rankings, shopping patterns and member-day baskets.</p>
+          </div>
+          <div class="heading-actions">
+            <a class="button button-dark" id="exportButton" href="/api/export.csv">⇩ <span>Export data</span></a>
+            <a class="button button-light" data-access="admin" id="excelButton" href="/api/export.xlsx">▦ <span>Excel workbook</span></a>
+          </div>
+        </section>
+
+        <section data-access="staff" class="metric-grid" aria-label="Dataset summary">
+          <article class="metric-card"><div class="metric-top"><span>Total baskets</span><span class="metric-icon mint">◫</span></div><div class="metric-value" id="metricBaskets">—</div><div class="metric-caption">Unique member-day trips</div></article>
+          <article class="metric-card"><div class="metric-top"><span>Items purchased</span><span class="metric-icon peach">⌑</span></div><div class="metric-value" id="metricPurchases">—</div><div class="metric-caption">Including repeated quantities</div></article>
+          <article class="metric-card"><div class="metric-top"><span>Unique members</span><span class="metric-icon lavender">♙</span></div><div class="metric-value" id="metricMembers">—</div><div class="metric-caption" id="memberCaption">Registered shoppers</div></article>
+          <article class="metric-card"><div class="metric-top"><span>Unique products</span><span class="metric-icon butter">⌘</span></div><div class="metric-value" id="metricItems">—</div><div class="metric-caption">Across all recorded baskets</div></article>
+        </section>
+
+        <section data-access="staff" class="chart-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h2>Most popular items</h2><p>Products appearing most often in baskets</p></div><span class="panel-tag">TOP 10</span></div>
+            <div id="topItemsChart" class="chart-area" aria-label="Most popular items chart"></div>
+          </article>
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h2>Basket activity</h2><p>Shopping trips over time</p></div><span class="panel-tag">MONTHLY</span></div>
+            <div id="monthlyChart" class="chart-area line-chart" aria-label="Monthly basket activity chart"></div>
+          </article>
+        </section>
+
+        <section data-access="staff" class="panel size-panel">
+          <div class="panel-heading"><div><h2>Basket size distribution</h2><p>Number of distinct products in a shopping trip</p></div><span class="panel-tag">BASKET BEHAVIOUR</span></div>
+          <div id="basketSizeChart" class="size-chart" aria-label="Basket size distribution chart"></div>
+        </section>
+
+        <section data-access="staff" class="panel records-panel" id="records">
+          <div class="panel-heading records-heading"><div><h2>Basket records</h2><p>Search, filter, and manage the source data</p></div><button class="button button-green" id="addRecordButton" data-access="admin">＋ <span>Add record</span></button></div>
+          <form id="filters" class="filter-grid">
+            <label>Member number<input name="member_number" type="number" placeholder="e.g. 1808"></label>
+            <label>Product<input name="item" type="search" placeholder="Search products"></label>
+            <label>From date<input name="date_from" type="date"></label>
+            <label>To date<input name="date_to" type="date"></label>
+            <label>Month<select name="month"><option value="">All months</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
+            <label>Year<input name="year" type="number" placeholder="2015" min="2000" max="2100"></label>
+            <label>Min. basket size<input name="min_basket_size" type="number" placeholder="Any" min="1"></label>
+            <label>Max. basket size<input name="max_basket_size" type="number" placeholder="Any" min="1"></label>
+            <div class="filter-buttons"><button class="button button-dark" type="submit">Apply filters</button><button class="button button-light" id="clearFilters" type="button">Clear</button></div>
+          </form>
+          <div class="table-wrap">
+            <table><thead><tr><th>MEMBER</th><th>DATE</th><th>PRODUCT</th><th>QUANTITY</th><th class="actions-heading" data-access="admin">ACTIONS</th></tr></thead><tbody id="recordsBody"><tr><td colspan="5" class="empty-state">Loading basket records…</td></tr></tbody></table>
+          </div>
+          <div class="table-footer"><span id="recordCount">Showing 0 records</span><div class="pagination"><button id="previousPage" aria-label="Previous page" disabled>←</button><span id="pageNumber">1</span><button id="nextPage" aria-label="Next page">→</button></div></div>
+        </section>
+
+        <section class="insights-grid" id="insights">
+          <article class="panel related-panel" data-access="staff">
+            <div class="panel-heading"><div><h2>Often bought together</h2><p>Explore links between products in the same basket</p></div><span class="metric-icon mint">⌘</span></div>
+            <form id="relatedForm" class="inline-search"><input name="item" list="productSuggestions" placeholder="Try “whole milk”" required><datalist id="productSuggestions"></datalist><button class="button button-dark" type="submit">Find matches</button></form>
+            <div id="relatedResults" class="related-results"><span class="muted-hint">Search a product to see what else shoppers add to their basket.</span></div>
+          </article>
+          <article class="panel assistant-panel" id="assistant">
+            <div class="assistant-orb">✳</div>
+            <div class="assistant-copy"><h2>Ask the basket assistant</h2><p>Ask what’s in stock, which products are most ordered, or what to buy together.</p></div>
+            <form id="askForm" class="inline-search assistant-search"><input name="question" placeholder="What goes well with whole milk?" maxlength="1000" required><button class="button button-green" type="submit">Ask <span>↗</span></button></form>
+            <div id="assistantAnswer" class="assistant-answer" aria-live="polite"></div>
+          </article>
+        </section>
+
+        <section class="panel catalog-panel" id="catalog">
+          <div class="panel-heading records-heading"><div><h2>Product catalog</h2><p>Search grocery products and see current stock.</p></div><button class="button button-green" data-access="admin" id="addProduct">Add product</button></div>
+          <form id="catalogSearchForm" class="inline-search catalog-search"><input name="search" type="search" placeholder="Search products, brands, categories, or keywords"><button class="button button-dark" type="submit">Search catalog</button><button class="button button-light" id="clearCatalogSearch" type="button">Clear</button></form>
+          <div class="table-wrap">
+            <table><thead><tr><th>PRODUCT</th><th>BRAND</th><th>CATEGORY</th><th>PACK SIZES</th><th>AVAILABILITY</th><th id="catalogActionHeading" data-access="shop">ACTIONS</th></tr></thead><tbody id="catalogBody"><tr><td colspan="6" class="empty-state">Loading catalog…</td></tr></tbody></table>
+          </div>
+          <div class="table-footer"><span id="catalogRange">Showing 0 products</span><div class="pagination"><button id="catalogPrevious" aria-label="Previous catalog page" disabled>←</button><span id="catalogPage">1</span><button id="catalogNext" aria-label="Next catalog page" disabled>→</button></div></div>
+        </section>
+
+        <section class="panel" id="cart" data-access="customer">
+          <div class="panel-heading"><div><h2>Your basket</h2><p id="cartStatus" aria-live="polite">Add a product from the catalog.</p></div></div>
+          <div id="cartItems"></div>
+          <div class="dialog-actions"><button class="button button-green" id="checkoutButton" disabled>Place order</button></div>
+        </section>
+
+        <section class="panel records-panel" id="orderHistory">
+          <div class="panel-heading"><div><h2 id="orderTitle">Order history</h2><p>Orders placed through Market Basket.</p></div></div>
+          <div data-access="staff" class="order-context">
+            <div id="orderMetrics" class="summary-strip"></div>
+            <div class="order-trends"><div><h3>Most ordered</h3><div id="orderTop"></div></div><div><h3>Orders by day (UTC)</h3><div id="orderDays"></div></div></div>
+          </div>
+          <form id="orderSearch" class="inline-search">
+            <input name="username" data-access="staff" type="search" maxlength="32" placeholder="Filter by customer username" aria-label="Customer username">
+            <select name="status" aria-label="Order status"><option value="">All statuses</option><option value="placed">Placed</option><option value="fulfilled">Fulfilled</option><option value="cancelled">Cancelled</option></select>
+            <button class="button button-light">Filter</button>
+          </form>
+          <div class="table-wrap"><table><thead><tr><th>ORDER</th><th data-access="staff">CUSTOMER</th><th>PLACED</th><th>STATUS</th><th>ITEMS</th><th data-access="admin">ACTIONS</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+          <div class="table-footer"><span id="orderPage"></span><div class="pagination"><button id="orderPrevious" aria-label="Previous orders page">←</button><button id="orderNext" aria-label="Next orders page">→</button></div></div>
+        </section>
+
+        <section class="panel records-panel" id="accounts" data-access="admin">
+          <div class="panel-heading"><div><h2>Accounts</h2><p>Create accounts, assign roles and manage access.</p></div><button class="button button-green" id="createAccount">Create account</button></div>
+          <form id="accountSearch" class="inline-search"><input name="search" type="search" maxlength="32" placeholder="Search by username" aria-label="Search by username"><button class="button button-light">Search</button></form>
+          <div class="table-wrap"><table><thead><tr><th>USERNAME</th><th>ROLE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody id="accountRows"></tbody></table></div>
+          <div class="table-footer"><span id="accountPage"></span><div class="pagination"><button id="accountPrevious" aria-label="Previous accounts page">←</button><button id="accountNext" aria-label="Next accounts page">→</button></div></div>
+          <details class="audit-details"><summary>Account audit history</summary><div class="table-wrap"><table><thead><tr><th>DATE</th><th>ACTION</th><th>ACTOR</th><th>ACCOUNT</th><th>DETAIL</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+            <div class="table-footer"><span id="auditPage"></span><div class="pagination"><button id="auditPrevious" aria-label="Previous audit page">←</button><button id="auditNext" aria-label="Next audit page">→</button></div></div>
+          </details>
+        </section>
+
+        <section class="panel" id="dataTools" data-access="admin">
+          <div class="panel-heading"><div><h2>Data tools</h2><p>Maintain the historical basket dataset and the assistant’s live product catalog.</p></div></div>
+          <div class="tool-grid">
+            <article><h3>Historical baskets</h3><p>Import replaces the basket dataset. Live customer orders are stored separately.</p>
+              <form id="basketImport" class="dialog-form"><label>Basket CSV<input type="file" name="file" accept=".csv,text/csv" required></label><button class="button button-dark">Replace dataset</button></form>
+              <button class="button button-light" id="refreshButton">Load bundled basket dataset</button>
+            </article>
+            <article><h3>Assistant catalog</h3><p>Import adds or updates products by name and preserves stock and availability.</p>
+              <form id="catalogImport" class="dialog-form"><label>Product CSV<input type="file" name="file" accept=".csv,text/csv" required></label><button class="button button-dark">Import product catalog</button></form>
+              <button class="button button-light" id="sampleCatalog">Load bundled product catalog</button>
+              <button class="button button-light" id="googleCatalog" hidden>Sync from Google Sheets</button>
+            </article>
+          </div>
+        </section>
+
+        <section class="panel records-panel" id="resourceHistory" data-access="admin">
+          <div class="panel-heading"><div><h2>Resource history</h2><p>Track inventory changes and dataset loads.</p></div></div>
+          <div class="resource-heading"><h3>Inventory movements</h3><button class="button button-light small-button" id="clearInventoryFilter" hidden>Clear filter</button></div>
+          <p class="muted-hint" id="inventoryFilterLabel" hidden></p>
+          <div class="table-wrap"><table><thead><tr><th>DATE</th><th>PRODUCT</th><th>EVENT</th><th>CHANGE</th><th>STOCK AFTER</th><th>ACTOR</th><th>ORDER</th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
+          <div class="table-footer"><span id="inventoryPage"></span><div class="pagination"><button id="inventoryPrevious" aria-label="Previous inventory page">←</button><button id="inventoryNext" aria-label="Next inventory page">→</button></div></div>
+          <div class="resource-heading"><h3>Dataset loads</h3></div>
+          <div class="table-wrap"><table><thead><tr><th>DATE</th><th>RESOURCE</th><th>SOURCE</th><th>ROWS WRITTEN</th><th>SKIPPED</th><th>ACTOR</th></tr></thead><tbody id="resourceRows"></tbody></table></div>
+          <div class="table-footer"><span id="resourcePage"></span><div class="pagination"><button id="resourcePrevious" aria-label="Previous dataset load page">←</button><button id="resourceNext" aria-label="Next dataset load page">→</button></div></div>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="recordDialog" class="record-dialog">
+      <form method="dialog" class="dialog-close-row"><button class="close-button" aria-label="Close">×</button></form>
+      <div class="eyebrow">BASKET DATA</div><h2 id="dialogTitle">Add a record</h2><p>Each record represents one product in a member's basket on a given day.</p>
+      <form id="recordForm" class="dialog-form">
+        <label>Member number<input name="member_number" type="number" required min="1" placeholder="e.g. 1808"></label>
+        <label>Purchase date<input name="purchase_date" type="date" required></label>
+        <label>Product description<input name="item" list="productSuggestions" required maxlength="200" placeholder="e.g. whole milk"></label>
+        <label>Quantity<input name="quantity" type="number" value="1" required min="1"></label>
+        <div class="dialog-actions"><button type="button" class="button button-light" id="cancelRecord">Cancel</button><button class="button button-green" type="submit">Save record</button></div>
+      </form>
+    </dialog>
+    <dialog id="accountDialog" class="record-dialog"><form method="dialog" class="dialog-close-row"><button class="close-button" aria-label="Close">×</button></form><h2 id="accountDialogTitle">Create account</h2>
+      <form id="accountForm" class="dialog-form">
+        <label id="accountNameLabel">Username<input name="username" autocomplete="off" minlength="3" maxlength="32"></label>
+        <label id="accountPasswordLabel">Password<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256"></label>
+        <label>Role<select name="role"><option value="customer">Customer</option><option value="analyst">Data analyst</option><option value="admin">Admin</option></select></label>
+        <label id="accountStatusLabel">Status<select name="status"><option value="active">Active</option><option value="blocked">Blocked</option></select></label>
+        <label id="accountReasonLabel">Reason<input name="reason" maxlength="200"></label>
+        <p class="form-message" aria-live="polite"></p><button class="button button-green">Save account</button>
+      </form>
+    </dialog>
+    <dialog id="productDialog" class="record-dialog"><form method="dialog" class="dialog-close-row"><button class="close-button" aria-label="Close">×</button></form><h2 id="productDialogTitle">Add product</h2>
+      <form id="productForm" class="dialog-form product-form">
+        <label>Product name<input name="product_name" maxlength="200" required></label>
+        <label>Brand<input name="brand" maxlength="1000"></label><label>Variant<input name="variant" maxlength="1000"></label>
+        <label>Category<input name="category" maxlength="1000"></label><label>Subcategory<input name="subcategory" maxlength="1000"></label>
+        <label>Pack sizes<input name="pack_sizes" maxlength="1000"></label><label>Search keywords<input name="keywords" maxlength="1000"></label>
+        <label>Cross-sell suggestions<input name="cross_sell" maxlength="1000"></label>
+        <label>Units in stock<input name="stock" type="number" min="0" max="2147483647" required value="0"></label>
+        <label>Catalog status<select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+        <p class="form-message" aria-live="polite"></p><button class="button button-green">Save product</button>
+      </form>
+    </dialog>
+    <dialog id="passwordDialog" class="record-dialog"><form method="dialog" class="dialog-close-row"><button class="close-button" aria-label="Close">×</button></form><h2>Change password</h2>
+      <form id="passwordForm" class="dialog-form"><label>Current password<input name="current_password" type="password" autocomplete="current-password" maxlength="256" required></label>
+      <label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <p class="form-message" aria-live="polite"></p><button class="button button-green">Change password</button></form>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

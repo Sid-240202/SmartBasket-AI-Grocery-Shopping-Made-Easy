@@ -50,3 +50,12 @@ htmlcov/
 # Local configs
 config.local.py
 secrets.py
+
+# Generated local application state
+basket_app/data/*.sqlite3
+basket_app/data/*.sqlite3-*
+basket_app/data/*.log
+.supabase-ca.crt
+
+# Coursework reference material
+basket_app/data/reference/
