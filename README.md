@@ -61,14 +61,16 @@ python main.py evaluate
 
 The [evaluation](RAG/evaluation.py) compares the top three results before and after reranking. It saves per-question rankings and averages to `rag_results.json`. Use `--output path/to/report.json` to choose a different file.
 
-On eight questions about the five bundled products, both methods returned a relevant product first every time. Ragas uses the unique product names as IDs for precision and recall.
+Retrieval evaluation defaults to 80 development questions over 631 unique foods. Tune on development, then run the 240 held-out questions once with the chosen settings. Both splits search all foods. Each food family appears in only one split.
 
-| Retrieval method | Precision at 3 | Recall at 3 | Top-one hit rate |
-| --- | ---: | ---: | ---: |
-| Hybrid | 41.7% | 100% | 100% |
-| Hybrid with reranking | 41.7% | 100% | 100% |
+```bash
+python main.py evaluate --split test --output rag_index/test.json
+python main.py evaluate --split smoke --output rag_index/smoke.json
+```
 
-Each question has one or two relevant products, so returning three results includes some unrelated items. This small sample showed no measurable improvement from reranking.
+The [relevance matrix](RAG/benchmark/relevance.csv) has one row per question and one binary column per USDA food ID. Only [food records](RAG/benchmark/foods.csv) enter the index. Ragas scores unique product names. A family is the first comma-separated field of a USDA description. Family questions match all sampled members. Attribute questions require an additional exact field match within the family. These generated labels measure structured lookup. The questions reuse USDA wording and templates, so scores may overstate performance on natural shopper queries. Some families have more than three members, which limits recall at three.
+
+Rebuild the seeded sample from [USDA FoodData Central SR Legacy](https://fdc.nal.usda.gov/download-datasets/) with `python RAG/benchmark/build.py FoodData_Central_sr_legacy_food_csv_2018-04.zip`. The original eight grocery questions remain available as the smoke check. Live mode defaults to that smaller check to limit API calls. Specify a split explicitly for larger live runs.
 
 ## Generate and evaluate answers with Groq
 
