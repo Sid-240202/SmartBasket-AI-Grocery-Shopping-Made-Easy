@@ -59,3 +59,7 @@ basket_app/data/*.log
 
 # Coursework reference material
 basket_app/data/reference/
+
+# Locally generated RAG index and evaluation report
+/rag_index/
+/rag_results.json

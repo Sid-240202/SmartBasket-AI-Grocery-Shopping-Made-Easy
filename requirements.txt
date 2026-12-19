@@ -1,8 +1,26 @@
+# Market Basket web app and database
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
 psycopg[binary,pool]>=3.2,<4
 argon2-cffi>=23.1,<26
 PyJWT>=2.10,<3
 python-dotenv>=1.0,<2
+
+# Search and answer generation
 tavily-python>=0.7,<1
 langchain-groq>=1,<2
+groq>=1.7,<2
+
+# Hybrid retrieval and reranking
+cachetools>=5,<9
+llama-index-core==0.14.26
+llama-index-embeddings-huggingface==0.9.0
+llama-index-postprocessor-sbert-rerank==0.7.0
+llama-index-readers-file==0.8.0
+llama-index-retrievers-bm25==0.9.0
+sentence-transformers==6.3.0
+
+# Evaluation and tests
+ragas==0.4.4
+openai>=2,<4
+httpx>=0.27,<1

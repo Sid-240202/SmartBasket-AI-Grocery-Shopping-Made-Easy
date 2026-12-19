@@ -62,7 +62,6 @@ Set `RAG_PRODUCT_SOURCE` to a local CSV or XLSX, or set `GOOGLE_SHEET_URL` for a
 ## Verification
 
 ```bash
-python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
