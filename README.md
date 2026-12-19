@@ -12,21 +12,23 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
+Run `python main.py --help` to list commands. After [database setup](basket_app/README.md), run `python main.py` or `python main.py serve` to start the web app.
+
 ## Search the catalog
 
 Try the [bundled catalog](basket_app/data/RAG_grocery_products.csv) without an API key or database.
 
 ```bash
-python -m RAG.rag_search_agent --offline "Which brands carry 10 kg atta?"
+python main.py search --offline "Which brands carry 10 kg atta?"
 ```
 
-Omit the question to start an interactive session. The original `python rag_search_agent.py` command also works. See the [Market Basket guide](basket_app/README.md) for Google Sheets, live stock, and web app setup.
+Omit the question to start an interactive session. See the [Market Basket guide](basket_app/README.md) for Google Sheets, live stock, and web app setup.
 
 ## Run the hybrid RAG pipeline
 
 ```bash
-python -m RAG.pipeline --retrieve-only "What pairs with chana dal?"
-python -m RAG.pipeline --retrieve-only --no-rerank "What pairs with chana dal?"
+python main.py pipeline --retrieve-only "What pairs with chana dal?"
+python main.py pipeline --retrieve-only --no-rerank "What pairs with chana dal?"
 ```
 
 The first run downloads two Hugging Face models if needed. Set `HF_HUB_OFFLINE=1` to use cached models offline.
@@ -40,7 +42,7 @@ The [pipeline](RAG/pipeline.py) defaults to the bundled CSV. Pass `--source path
 ## Evaluate with Ragas
 
 ```bash
-python -m RAG.evaluation
+python main.py evaluate
 ```
 
 The [evaluation](RAG/evaluation.py) compares the top three results before and after reranking. It saves per-question rankings and averages to `rag_results.json`. Use `--output path/to/report.json` to choose a different file.
@@ -59,8 +61,8 @@ Each question has one or two relevant products, so returning three results inclu
 Set `GROQ_API_KEY` in the environment or the repository's local `.env` file. These commands send questions and retrieved evidence to Groq. The live evaluation also sends answers and references to the same model for Ragas faithfulness and answer accuracy scoring.
 
 ```bash
-python -m RAG.pipeline "What pairs with chana dal?"
-python -m RAG.evaluation --live --output rag_index/live-results.json
+python main.py pipeline "What pairs with chana dal?"
+python main.py evaluate --live --output rag_index/live-results.json
 ```
 
 ## Run tests

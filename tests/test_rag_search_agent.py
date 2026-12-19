@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from basket_app.sources import google_sheet_csv_url
-from rag_search_agent import FileCatalog, MAX_TURNS, SearchAgent
+from RAG.rag_search_agent import FileCatalog, MAX_TURNS, SearchAgent
 
 
 class SearchAgentTests(unittest.TestCase):

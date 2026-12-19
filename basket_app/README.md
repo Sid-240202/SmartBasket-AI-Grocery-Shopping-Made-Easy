@@ -12,8 +12,8 @@ From the repository root, install the dependencies and set up your first adminis
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m basket_app.setup --admin your_admin_username
-python -m basket_app
+python main.py setup --admin your_admin_username
+python main.py serve
 ```
 
 Open `http://127.0.0.1:8000`. Open `/docs` for the API reference. You can also start the app with `uvicorn main:app --reload`. The schema migration creates the app's private `basketly` schema with row-level security. The FastAPI database role owns the schema and handles all browser access. Sign-in uses app accounts, hashed passwords, and short-lived session cookies. Set `ALLOW_REGISTRATION=false` to close customer signup. Set `COOKIE_SECURE=true` when serving the app over HTTPS.
@@ -23,13 +23,13 @@ Open `http://127.0.0.1:8000`. Open `/docs` for the API reference. You can also s
 Admins can load either bundled dataset in **Data tools**. For a fresh database, use one of the following setup commands to seed the empty tables. The legacy option reads the existing SQLite database and retains edits, aggregated quantities and synthetic-member labels.
 
 ```bash
-python -m basket_app.setup --seed
-python -m basket_app.setup --legacy-sqlite basket_app/data/baskets.sqlite3
+python main.py setup --seed
+python main.py setup --legacy-sqlite basket_app/data/baskets.sqlite3
 ```
 
 The basket importer accepts the original PAI headers `Member_number`, `Date`, and `itemDescription`, with dates in `DD-MM-YYYY`. It also accepts the app's basket CSV export, including its `quantity` and `record_source` columns. A valid basket upload replaces the historical dataset. The catalog importer accepts the bundled grocery sheet's columns and updates products by name while preserving stock and visibility. UTF-8 uploads can be up to 5 MiB. Set `RAG_PRODUCT_SOURCE` before running `--seed` to use a local CSV, XLSX or published Google Sheet.
 
-Set `GOOGLE_SHEET_URL` in `.env` to use a readable Google Sheet. When the link includes a worksheet ID, imports use that tab. In the app, use **Data tools → Sync from Google Sheets** to merge the sheet into Supabase. The store and its assistant then use the updated catalog with Supabase stock. Each sync appears in **Resource history**. To sync from the terminal, run `python -m basket_app.setup --sync-google-sheet`.
+Set `GOOGLE_SHEET_URL` in `.env` to use a readable Google Sheet. When the link includes a worksheet ID, imports use that tab. In the app, use **Data tools → Sync from Google Sheets** to merge the sheet into Supabase. The store and its assistant then use the updated catalog with Supabase stock. Each sync appears in **Resource history**. To sync from the terminal, run `python main.py setup --sync-google-sheet`.
 
 ## Roles and workflows
 
@@ -52,9 +52,9 @@ Historical baskets group purchases by member and date. Repeated product rows con
 Run a single question or start an interactive session. Follow-up questions can refer to the previous product or brand. The agent keeps at most four recent turns for the current topic in memory. Type `/reset` to clear that context.
 
 ```bash
-python rag_search_agent.py "Which brands carry 10 kg atta?"
-python rag_search_agent.py --offline
-python rag_search_agent.py --source supabase "Is chapati atta in stock?"
+python main.py search "Which brands carry 10 kg atta?"
+python main.py search --offline
+python main.py search --source supabase "Is chapati atta in stock?"
 ```
 
 Set `RAG_PRODUCT_SOURCE` to a local CSV or XLSX, or set `GOOGLE_SHEET_URL` for a published sheet. `--source` overrides the configured catalog. Local and Google Sheets CSV rows go through a temporary SQLite full-text index. The Supabase mode queries current active products and stock directly. `--offline` uses a local file and skips Gemini and Tavily. Without a Gemini key, the CLI answers with the retrieved evidence. Set `TAVILY_API_KEY` to enable web lookup when the catalog has no relevant results or a question asks about online listings. Use `--no-web` to disable that lookup.
