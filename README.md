@@ -14,6 +14,20 @@ python -m pip install -r requirements.txt
 
 Run `python main.py --help` to list commands. After [database setup](basket_app/README.md), run `python main.py` or `python main.py serve` to start the web app.
 
+## How the commands fit together
+
+[main.py](main.py) routes each command to its implementation. Run `python main.py COMMAND --help` for the available options.
+
+| Command | Implementation | Purpose |
+| --- | --- | --- |
+| `serve` | [Web server](basket_app/server.py) | Start the FastAPI shop and analytics dashboard |
+| `setup` | [Database setup](basket_app/setup.py) | Create an administrator, seed data, or sync a Google Sheet |
+| `search` | [Catalog agent](RAG/rag_search_agent.py) | Search product records by keyword, brand, and pack size |
+| `pipeline` | [Hybrid pipeline](RAG/pipeline.py) | Retrieve and rerank document chunks, then optionally generate an answer |
+| `evaluate` | [Ragas evaluation](RAG/evaluation.py) | Compare retrieval rankings and optionally score generated answers |
+
+Edit [RAG/prompt.py](RAG/prompt.py) to change the model instructions. The catalog agent uses `SEARCH_SYSTEM_PROMPT`. The hybrid pipeline uses `PIPELINE_SYSTEM_PROMPT` and `PIPELINE_USER_PROMPT`. Keep the `{evidence}` and `{question}` placeholders in the user template so each request includes its sources and question.
+
 ## Search the catalog
 
 Try the [bundled catalog](basket_app/data/RAG_grocery_products.csv) without an API key or database.
