@@ -1,4 +1,4 @@
-# Market Basket
+# SmartBasket AI – Market Basket web app
 
 Market Basket uses FastAPI and Supabase PostgreSQL. The historical PAI dashboard and live grocery shop share a browser workspace, with access controlled by the signed-in account's role.
 

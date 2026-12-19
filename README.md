@@ -1,10 +1,17 @@
-# Asian Grocery AI Assistant
+# SmartBasket AI – Grocery Shopping Made Easy
 
-Search an Asian grocery catalog, ask questions about products, and compare retrieval methods with Ragas. The [Market Basket web app](basket_app/README.md) also supports customer orders, stock management, and basket analytics with FastAPI and Supabase PostgreSQL.
+SmartBasket AI lets shoppers search an Asian grocery catalog, ask product questions, and place orders. Store staff can manage stock and explore basket analytics in the [Market Basket web app](basket_app/README.md). Developers can [compare retrieval methods with Ragas](#evaluate-with-ragas) using 320 questions across 631 USDA foods.
 
 ## Install
 
-Use Python 3.11 or later. Run these commands from the repository root. The single [requirements.txt](requirements.txt) covers the app, search agent, RAG pipeline, evaluation, and tests.
+Use Python 3.11 or later. For a fresh checkout, clone the repository and enter its directory.
+
+```bash
+git clone https://github.com/Sid-240202/SmartBasket-AI-Grocery-Shopping-Made-Easy.git
+cd SmartBasket-AI-Grocery-Shopping-Made-Easy
+```
+
+From the repository root, install the [dependencies](requirements.txt) for the app, search agent, RAG pipeline, evaluation, and tests.
 
 ```bash
 python3 -m venv .venv
