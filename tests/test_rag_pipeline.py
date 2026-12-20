@@ -1,5 +1,6 @@
 """Local pipeline checks. No model downloads or provider credentials required."""
 
+import math
 import os
 import tempfile
 import unittest
@@ -89,5 +90,15 @@ class PipelineTests(unittest.TestCase):
         hits = [Hit(name, "catalog", name, 1.0) for name in ("Chilli", "Atta")]
         result = score_retrieval(case, hits, (IDBasedContextPrecision(), IDBasedContextRecall()))
         self.assertEqual(result["scores"], {
+            "mrr": 0.5, "ndcg": (1 / math.log2(3)) / (1 + 1 / math.log2(3)),
             "top_1_hit": 0, "id_based_context_precision": 0.5, "id_based_context_recall": 0.5,
         })
+
+    def test_duplicate_products_keep_original_ranks(self):
+        case = Case("Which flours?", ("Atta", "Besan"), "")
+        hits = [Hit(p, "catalog", p, 1.0) for p in ("Atta", "Atta", "Besan")]
+        scores = score_retrieval(case, hits, ())["scores"]
+        self.assertEqual(scores["mrr"], 1)
+        self.assertAlmostEqual(scores["ndcg"], 1.5 / (1 + 1 / math.log2(3)))
+        for key in ("mrr", "ndcg"):
+            self.assertEqual(score_retrieval(case, [], ())["scores"][key], 0)

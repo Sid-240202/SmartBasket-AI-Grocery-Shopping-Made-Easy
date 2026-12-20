@@ -35,9 +35,10 @@ def benchmark_cases(split):
     return cases
 
 
-def score_retrieval(case: Case, hits: list[Hit], metrics) -> dict:
+def score_retrieval(case: Case, hits: list[Hit], metrics, *, cutoff=3) -> dict:
     from ragas import SingleTurnSample
 
+    hits = hits[:cutoff]
     products = [hit.product for hit in hits]
     sample = SingleTurnSample(
         user_input=case.question, reference=case.reference,
@@ -46,6 +47,17 @@ def score_retrieval(case: Case, hits: list[Hit], metrics) -> dict:
     )
     scores = {metric.name: metric.single_turn_score(sample) if hits else 0.0 for metric in metrics}
     scores["top_1_hit"] = int(bool(products) and products[0] in case.products)
+    # Each relevant product earns credit only at its first original rank.
+    remaining = set(case.products)
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(cutoff, len(remaining))))
+    ranks = []
+    for rank, product in enumerate(products, 1):
+        if product in remaining:
+            ranks.append(rank)
+            remaining.remove(product)
+    scores["mrr"] = 1 / ranks[0] if ranks else 0.0
+    dcg = sum(1 / math.log2(rank + 1) for rank in ranks)
+    scores["ndcg"] = dcg / ideal if ideal else 0.0
     return {"products": products, "scores": scores}
 
 
@@ -75,8 +87,8 @@ def evaluate(rag: RAGPipeline, judges=None, *, split="smoke") -> dict:
         hybrid, reranked = rag.compare_reranker(case.question)
         row = {
             "question": case.question, "reference": case.reference, "expected_products": case.products,
-            "hybrid": score_retrieval(case, hybrid[:k], metrics),
-            "reranked": score_retrieval(case, reranked, metrics),
+            "hybrid": score_retrieval(case, hybrid, metrics, cutoff=k),
+            "reranked": score_retrieval(case, reranked, metrics, cutoff=k),
         }
         if judges:
             row["generation"] = score_answer(rag, case, judges)

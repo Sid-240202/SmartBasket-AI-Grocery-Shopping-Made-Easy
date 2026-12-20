@@ -73,14 +73,14 @@ The [pipeline](RAG/pipeline.py) defaults to the bundled CSV. Pass `--source path
 
 Reranking the five hybrid candidates put a relevant product first on **74 of 80 USDA development queries**, up from 70. On the expanded grocery catalog, the first result matched a labeled product on **5 of 8 queries**, up from 4.
 
-| Dataset | Ranking | Top-1 hit rate | Precision@3 | Recall@3 |
-| --- | --- | ---: | ---: | ---: |
-| USDA development · 631 foods | Hybrid | 87.50% | 69.17% | 83.98% |
-| USDA development · 631 foods | Reranked | 92.50% | 72.08% | 86.52% |
-| Grocery smoke · 408 products | Hybrid | 50.00% | 20.83% | 62.50% |
-| Grocery smoke · 408 products | Reranked | 62.50% | 20.83% | 62.50% |
+| Dataset | Ranking | Top-1 hit rate | Precision@3 | Recall@3 | MRR@3 | nDCG@3 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| USDA development · 631 foods | Hybrid | 87.50% | 69.17% | 83.98% | 91.46% | 90.01% |
+| USDA development · 631 foods | Reranked | 92.50% | 72.08% | 86.52% | 94.38% | 93.89% |
+| Grocery smoke · 408 products | Hybrid | 50.00% | 20.83% | 62.50% | 54.17% | 56.25% |
+| Grocery smoke · 408 products | Reranked | 62.50% | 20.83% | 62.50% | 62.50% | 62.50% |
 
-These offline scores measure retrieval only. Top-1 counts questions where the first product was relevant. Ragas computes precision and recall from product names, averaged across questions. The [eight grocery cases](RAG/rag_eval_prompt.py) still use the original labels, so other relevant products added during the expansion can count as misses. The 240 held-out questions were excluded.
+These offline scores measure retrieval only. Top-1 counts questions where the first product was relevant. Ragas computes precision and recall from product names, averaged across questions. MRR@3 averages the reciprocal rank of the first relevant product, with zero for a miss. nDCG@3 rewards relevant products more at earlier ranks and normalizes against the ideal ordering. Duplicate products occupy a rank but earn credit only once. The [eight grocery cases](RAG/rag_eval_prompt.py) still use the original labels, so other relevant products added during the expansion can count as misses. The 240 held-out questions were excluded.
 
 ### Reproduce the evaluation
 
