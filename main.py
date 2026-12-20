@@ -24,9 +24,9 @@ def main():
     elif command == "setup":
         from basket_app.setup import main as run
     elif command == "search":
-        from RAG.rag_search_agent import main as run
+        from RAG.cli import search_main as run
     elif command == "pipeline":
-        from RAG.pipeline import main as run
+        from RAG.cli import main as run
     else:
         from RAG.evaluation import main as run
     return run()

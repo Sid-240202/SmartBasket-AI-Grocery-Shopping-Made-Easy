@@ -8,7 +8,11 @@ from io import TextIOWrapper
 from pathlib import Path
 from zipfile import ZipFile
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent
+if not __package__:
+    sys.path.insert(0, str(ROOT.parents[1]))
+
+from RAG.rag_eval_prompt import ATTRIBUTE_QUESTIONS, FAMILY_QUESTION
 
 
 def read_table(archive, name):
@@ -48,10 +52,9 @@ def build(path):
             continue
         split = "dev" if len(queries) < 80 else "test"
         products.extend(item[:3] for item in items)
-        queries.append((split, f"Which entries belong to the {family} group?", {i[0] for i in items}))
+        queries.append((split, FAMILY_QUESTION.format(family=family), {i[0] for i in items}))
         attr = rng.choice(options)
-        question = rng.choice(["Which {f} entries list “{a}”?", "Find “{a}” options in the {f} group.",
-                               "Under {f}, what is labeled “{a}”?"])
+        question = rng.choice(ATTRIBUTE_QUESTIONS)
         queries.append((split, question.format(f=family, a=attr), matches[attr]))
         if len(queries) == 320:
             break

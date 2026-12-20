@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from cachetools import TTLCache
-from dotenv import load_dotenv
 from groq import Groq
 from llama_index.core import Document, SimpleDirectoryReader, StorageContext, VectorStoreIndex, load_index_from_storage
 from llama_index.core.llms import ChatMessage, MockLLM
 from llama_index.core.memory import ChatMemoryBuffer
+from llama_index.core.storage.chat_store import SimpleChatStore
 from llama_index.core.node_parser import HierarchicalNodeParser, get_leaf_nodes
 from llama_index.core.retrievers import QueryFusionRetriever
 from llama_index.core.retrievers.fusion_retriever import FUSION_MODES
@@ -23,10 +22,22 @@ from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.postprocessor.sbert_rerank import SentenceTransformerRerank
 from llama_index.retrievers.bm25 import BM25Retriever
 
-from basket_app.sources import normalized_fields, read_tabular_source
-from . import prompt
-from .rag_search_agent import CATALOG, PROJECT_ROOT, Product, product_evidence
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
+from basket_app.sources import read_tabular_source
+from . import catalog, rag_prompts
+from .catalog import CATALOG, PROJECT_ROOT, catalog_documents
+
+console = Console()
+errors = Console(stderr=True)
+MAX_TURNS = 4
+MAX_TURN_TEXT = 320
+MAX_QUESTION = 1000
+
+DEFAULT_EMBEDDING = "sentence-transformers/all-MiniLM-L6-v2"
+DEFAULT_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "rag_index"
 CHUNK_SIZES = (1024, 256, 128)
 
@@ -38,6 +49,9 @@ class Hit:
     product: str | None
     fusion_score: float
     rerank_score: float | None = None
+    pack_sizes: str = ""
+    has_price: bool = False
+    has_stock: bool = False
 
 
 def load_documents(paths: list[Path]) -> list[Document]:
@@ -47,32 +61,17 @@ def load_documents(paths: list[Path]) -> list[Document]:
             documents.extend(SimpleDirectoryReader(input_files=[path]).load_data())
             continue
 
-        # Parse each record separately so chunks never span two products.
-        for number, row in enumerate(read_tabular_source(path), start=2):
-            product = Product.from_row(row, path.name)
-            metadata = {"file_name": path.name, "row": number}
-            if product.name:
-                metadata["product"] = product.name
-                fields = normalized_fields(row)
-                text = product_evidence(product)
-                for label in ("category", "sub-category", "seo keywords", "tags"):
-                    value = product.category if label == "category" else fields.get(label)
-                    if value:
-                        text += f"\n{label.title()}: {value}"
-            else:
-                text = "\n".join(f"{key}: {value}" for key, value in row.items() if value)
-            documents.append(Document(text=text, metadata=metadata,
-                                      excluded_embed_metadata_keys=list(metadata),
-                                      excluded_llm_metadata_keys=list(metadata)))
+        documents.extend(catalog_documents(read_tabular_source(path), path.name))
     return documents
 
 
 class RAGPipeline:
     def __init__(
-        self, *, system_prompt: str = prompt.PIPELINE_SYSTEM_PROMPT, use_reranker: bool = True,
-        embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2",
-        reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        self, *, system_prompt: str | None = None, use_reranker: bool = True,
+        embedding_model: str | None = DEFAULT_EMBEDDING,
+        reranker_model: str = DEFAULT_RERANKER,
         top_k: int = 5, top_n_rerank: int = 3, cache_ttl: int = 3600,
+        memory_ttl: int = 3600, gemini_key: str = "", tavily_key: str = "",
         llm_model: str = "openai/gpt-oss-120b", max_tokens: int = 1024,
     ):
         if min(top_k, top_n_rerank) < 1:
@@ -82,19 +81,27 @@ class RAGPipeline:
         self.max_tokens = max_tokens
         self.top_k = top_k
         self.top_n_rerank = top_n_rerank
-        self.embedding_model = HuggingFaceEmbedding(model_name=embedding_model)
+        self.embedding_model = HuggingFaceEmbedding(model_name=embedding_model) if embedding_model else None
+        self.gemini_key = gemini_key
+        self.tavily_key = tavily_key
+        self.catalog_mode = False
         self.reranker_model = reranker_model
         self.use_reranker = use_reranker
         self.reranker = None
         self.hybrid_retriever = None
-        self.memory = ChatMemoryBuffer.from_defaults(token_limit=3000)
+        store = SimpleChatStore()
+        # ChatMemoryBuffer.set replaces the conversation, renewing its idle timeout.
+        store.store = TTLCache(maxsize=1, ttl=memory_ttl)
+        self.memory = ChatMemoryBuffer.from_defaults(token_limit=3000, chat_store=store)
         self.cache = TTLCache(maxsize=100, ttl=cache_ttl)
 
     def ingest(self, paths, force: bool = False, index_dir: str | Path = DEFAULT_INDEX_DIR):
+        if self.embedding_model is None:
+            raise ValueError("A persistent document index requires an embedding model.")
         paths = [Path(p).expanduser() for p in paths]
         directory = Path(index_dir).expanduser()
         manifest = directory / "manifest.json"
-        signature = {"embedding": self.embedding_model.model_name, "sizes": list(CHUNK_SIZES), "format": 1}
+        signature = {"embedding": self.embedding_model.model_name, "sizes": list(CHUNK_SIZES), "format": 2}
         files = {}
         for path in paths:
             with path.open("rb") as stream:
@@ -107,24 +114,45 @@ class RAGPipeline:
         else:
             if not paths:
                 raise ValueError("Supply input files to build the index.")
-            parser = HierarchicalNodeParser.from_defaults(chunk_sizes=list(CHUNK_SIZES), chunk_overlap=0)
-            nodes = get_leaf_nodes(parser.get_nodes_from_documents(load_documents(paths)))
-            if not nodes:
-                raise ValueError("No text to index.")
-            index = VectorStoreIndex(nodes, embed_model=self.embedding_model)
+            nodes, index = self._build_index(load_documents(paths))
             directory.mkdir(parents=True, exist_ok=True)
             index.storage_context.persist(persist_dir=str(directory))
             manifest.write_text(json.dumps({"settings": signature, "files": files}))
 
+        self._activate(nodes, index, catalog_mode=False)
+
+    def ingest_catalog(self, rows, source: str, *, refresh=False):
+        """Keep live catalog data in memory. A stock update invalidates cached answers."""
+        previous = self.memory.get() if refresh and self.catalog_mode else []
+        documents = list(catalog_documents(rows, source, products_only=True))
+        nodes, index = self._build_index(documents)
+        self._activate(nodes, index, catalog_mode=True)
+        if previous:
+            self.memory.set(previous)
+
+    def _build_index(self, documents):
+        parser = HierarchicalNodeParser.from_defaults(chunk_sizes=list(CHUNK_SIZES), chunk_overlap=0)
+        nodes = get_leaf_nodes(parser.get_nodes_from_documents(documents))
+        if not nodes:
+            raise ValueError("No text to index.")
+        index = VectorStoreIndex(nodes, embed_model=self.embedding_model) if self.embedding_model else None
+        return nodes, index
+
+    def _activate(self, nodes, index, *, catalog_mode):
         self.nodes = nodes
         self.vector_index = index
-        k = min(self.top_k, len(nodes))
+        self.catalog_mode = catalog_mode
+        # Allow pack-size filtering before narrowing the shortlist.
+        k = min(max(self.top_k, 30) if catalog_mode else self.top_k, len(nodes))
         self.bm25_retriever = BM25Retriever.from_defaults(nodes=nodes, similarity_top_k=k)
-        self.hybrid_retriever = QueryFusionRetriever(
+        self.hybrid_retriever = self.bm25_retriever if index is None else QueryFusionRetriever(
             retrievers=[index.as_retriever(similarity_top_k=k), self.bm25_retriever],
             retriever_weights=[0.7, 0.3], similarity_top_k=k, num_queries=1,
             mode=FUSION_MODES.RELATIVE_SCORE, llm=MockLLM(), use_async=False,
         )
+        self.reset()
+
+    def reset(self):
         self.memory.reset()
         self.cache.clear()
 
@@ -137,12 +165,16 @@ class RAGPipeline:
     def disable_reranker(self):
         self.use_reranker = False
 
-    def _candidates(self, question: str) -> list[NodeWithScore]:
+    def _candidates(self, question: str, topic=()) -> list[NodeWithScore]:
         if not question.strip():
             raise ValueError("Enter a non-empty question.")
         if self.hybrid_retriever is None:
             raise RuntimeError("Call ingest() before retrieval.")
-        return self.hybrid_retriever.retrieve(question.strip())
+        query = " ".join(topic) if topic else question.strip()
+        candidates = self.hybrid_retriever.retrieve(query)
+        if self.catalog_mode:
+            candidates = catalog.select_products(candidates, topic or catalog.query_terms(question), question)
+        return candidates[:self.top_k]
 
     def _rank(self, question: str, candidates: list[NodeWithScore], rerank: bool) -> list[Hit]:
         # The cross-encoder overwrites NodeWithScore.score.
@@ -159,12 +191,16 @@ class RAGPipeline:
                 source += f", row {meta['row']}"
             elif "page_label" in meta:
                 source += f", page {meta['page_label']}"
-            hits.append(Hit(item.node.get_content().strip(), source, meta.get("product"),
-                            fusion[item.node_id], float(item.score) if rerank else None))
+            text = meta.get("evidence") if self.catalog_mode else None
+            hits.append(Hit(text or item.node.get_content().strip(), source, meta.get("product"),
+                            fusion[item.node_id], float(item.score) if rerank else None,
+                            meta.get("pack_sizes", ""), meta.get("has_price", False),
+                            meta.get("has_stock", False)))
         return hits
 
-    def retrieve(self, question: str) -> list[Hit]:
-        return self._rank(question, self._candidates(question), self.use_reranker)
+    def retrieve(self, question: str, *, topic=()) -> list[Hit]:
+        candidates = self._candidates(question, topic)
+        return self._rank(" ".join(topic) or question, candidates, self.use_reranker)
 
     def compare_reranker(self, question: str) -> tuple[list[Hit], list[Hit]]:
         """Compare the same candidates without modifying conversation history."""
@@ -172,16 +208,48 @@ class RAGPipeline:
         hybrid = self._rank(question, candidates, False)
         return hybrid, self._rank(question, candidates, True)
 
-    def _generate(self, question: str, hits: list[Hit], history: tuple) -> str:
-        evidence = "\n\n".join(f"[{i}] {hit.source}\n{hit.text}" for i, hit in enumerate(hits, 1))
+    def _web_hits(self, question, topic):
+        if not self.tavily_key:
+            return []
+        from llama_index.tools.tavily_research import TavilyToolSpec
+
+        try:
+            query = f"{' '.join(topic)} | {question}"[:380]
+            results = TavilyToolSpec(api_key=self.tavily_key).search(query, max_results=2)
+            return [
+                Hit(doc.text[:450], f"Web listing · {url[:500]}", None, 0.0)
+                for doc in results[:2]
+                if (url := doc.metadata.get("url")) and urlsplit(url).scheme in {"http", "https"}
+            ]
+        except Exception as error:
+            errors.print(f"Tavily unavailable ({type(error).__name__}).")
+            return []
+
+    def _generate(self, question, evidence, history):
+        user = rag_prompts.PIPELINE_USER_PROMPT.format(evidence=evidence, question=question)
+        default_prompt = rag_prompts.SEARCH_SYSTEM_PROMPT if self.catalog_mode else rag_prompts.PIPELINE_SYSTEM_PROMPT
         messages = [
-            {"role": "system", "content": self.system_prompt},
-            *({"role": role, "content": text} for role, text in history),
-            {"role": "user", "content": prompt.PIPELINE_USER_PROMPT.format(evidence=evidence, question=question)},
+            ChatMessage(role="system", content=self.system_prompt or default_prompt),
+            *(ChatMessage(role=role, content=text) for role, text in history),
+            ChatMessage(role="user", content=user),
         ]
+        if self.catalog_mode:
+            if not self.gemini_key:
+                return ""
+            from llama_index.llms.google_genai import GoogleGenAI
+
+            try:
+                llm = GoogleGenAI(model=self.llm_model, api_key=self.gemini_key, temperature=0.2,
+                                  max_tokens=self.max_tokens, context_window=8192)
+                return (llm.chat(messages).message.content or "").strip()
+            except Exception as error:
+                errors.print(f"Gemini unavailable ({type(error).__name__}). Using retrieved evidence.")
+                return ""
+
         with Groq() as client:
             response = client.chat.completions.create(
-                model=self.llm_model, messages=messages, max_tokens=self.max_tokens,
+                model=self.llm_model, max_tokens=self.max_tokens,
+                messages=[{"role": msg.role.value, "content": msg.content} for msg in messages],
             )
         answer = (response.choices[0].message.content or "").strip()
         if not answer:
@@ -190,17 +258,58 @@ class RAGPipeline:
 
     def query_with_sources(self, question: str, use_cache: bool = True) -> tuple[str, list[Hit]]:
         question = question.strip()
-        history = tuple((msg.role.value, msg.content) for msg in self.memory.get() if msg.content)
-        key = (question, history, self.reranker_model if self.use_reranker else None)
-        if use_cache and key in self.cache:
-            answer, hits = self.cache[key]
+        messages = self.memory.get()
+        topic = ()
+        if self.catalog_mode:
+            if not question:
+                return "Enter a grocery question.", []
+            if len(question) > MAX_QUESTION:
+                return f"Keep the question to {MAX_QUESTION:,} characters or fewer.", []
+            previous = messages[-1].additional_kwargs.get("topic", ()) if messages else ()
+            topic, follow_up = catalog.resolve_topic(question, previous)
+            if not topic:
+                return "Which product or brand would you like to look up?", []
+            if not follow_up and topic != previous:
+                messages = []
+
+        history = tuple((msg.role.value, msg.content) for msg in messages if msg.content)
+        key = (question, topic, history, self.reranker_model if self.use_reranker else None)
+        cached = self.cache.get(key) if use_cache else None
+        if cached is not None:
+            answer, hits = cached
         else:
-            hits = self.retrieve(question)
-            answer = self._generate(question, hits, history)
+            hits = self.retrieve(question, topic=topic)
+            note = ""
+            web = []
+            if self.catalog_mode:
+                note = catalog.missing_facts(question, hits)
+                if catalog.WEB_REQUEST.search(question) or (not hits and not catalog.stock_question(question)):
+                    web = self._web_hits(question, topic)
+                    hits.extend(web)
+                if not hits:
+                    self.memory.reset()
+                    return note, []
+            evidence = "\n\n".join(
+                rag_prompts.EVIDENCE_ITEM.format(number=i, source=hit.source, text=hit.text)
+                for i, hit in enumerate(hits, 1)
+            )
+            if self.catalog_mode:
+                evidence = "\n\n".join(filter(None, [note, evidence[:7500]]))
+            answer = self._generate(question, evidence, history)
+            if answer and web:
+                answer += "\n\nWeb sources\n" + "\n".join(hit.source for hit in web)
+            if not answer:
+                answer = evidence
             if use_cache:
                 self.cache[key] = answer, hits
-        self.memory.put(ChatMessage(role="user", content=question))
-        self.memory.put(ChatMessage(role="assistant", content=answer))
+
+        messages = [
+            *messages,
+            ChatMessage(role="user", content=question[:MAX_TURN_TEXT] if self.catalog_mode else question),
+            ChatMessage(role="assistant", content=answer[:MAX_TURN_TEXT] if self.catalog_mode else answer,
+                        additional_kwargs={"topic": topic}),
+        ]
+        self.memory.set(messages[-2 * MAX_TURNS:] if self.catalog_mode else messages)
         return answer, list(hits)
 
     def query(self, question: str, use_cache: bool = True, show_sources: bool = True) -> str:
@@ -211,32 +320,20 @@ class RAGPipeline:
 
 
 def print_sources(hits: list[Hit]):
+    if not hits:
+        return
+    table = Table("#", "Source", "Fusion", "Rerank", "Snippet", title="Retrieved sources")
     for i, hit in enumerate(hits, 1):
-        scores = f"fusion={hit.fusion_score:.4f}"
-        if hit.rerank_score is not None:
-            scores += f" rerank={hit.rerank_score:.4f}"
-        print(f"[{i}] {hit.source} ({scores})\n{hit.text}\n")
+        score = "-" if hit.rerank_score is None else f"{hit.rerank_score:.4f}"
+        table.add_row(str(i), Text(hit.source), f"{hit.fusion_score:.4f}", score,
+                      Text(" ".join(hit.text.split())[:120]))
+    console.print(table)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("question")
-    parser.add_argument("--source", type=Path, action="append", help="Repeat for multiple input files.")
-    parser.add_argument("--index-dir", type=Path, default=DEFAULT_INDEX_DIR)
-    parser.add_argument("--force", action="store_true", help="Rebuild the index.")
-    parser.add_argument("--no-rerank", action="store_true")
-    parser.add_argument("--retrieve-only", action="store_true", help="Show evidence without calling Groq.")
-    args = parser.parse_args()
-    load_dotenv(PROJECT_ROOT / ".env")
-    if not args.retrieve_only and not os.getenv("GROQ_API_KEY"):
-        parser.error("Set GROQ_API_KEY or use --retrieve-only.")
-    rag = RAGPipeline(use_reranker=not args.no_rerank)
-    rag.ingest(args.source or [CATALOG], force=args.force, index_dir=args.index_dir)
-    if args.retrieve_only:
-        print_sources(rag.retrieve(args.question))
-    else:
-        print(rag.query(args.question))
+def main(argv=None):
+    from .cli import main as run
+    return run(argv)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

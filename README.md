@@ -1,8 +1,12 @@
 # SmartBasket AI – Grocery Shopping Made Easy
 
-SmartBasket AI lets shoppers search an Asian grocery catalog, ask product questions, and place orders. Store staff can manage stock and explore basket analytics in the [Market Basket web app](basket_app/README.md). Developers can [compare retrieval methods with Ragas](#evaluate-with-ragas) using 320 questions across 631 USDA foods.
+SmartBasket AI combines a FastAPI grocery store with a conversational catalog search. Shoppers can compare pack sizes, check live stock and place orders. Staff can manage inventory, sync products from Google Sheets and explore purchasing patterns in the [Market Basket web app](basket_app/README.md).
 
-## Install
+The [LlamaIndex pipeline](RAG/pipeline.py) combines vector search and BM25, then reranks the results. The terminal shows the source rows behind each answer. A [Ragas benchmark](#evaluate-with-ragas) compares retrieval before and after reranking across 320 questions about 631 USDA foods.
+
+## Quick start
+
+Search the bundled catalog without a database, API key or model download.
 
 Use Python 3.11 or later. For a fresh checkout, clone the repository and enter its directory.
 
@@ -11,13 +15,16 @@ git clone https://github.com/Sid-240202/SmartBasket-AI-Grocery-Shopping-Made-Eas
 cd SmartBasket-AI-Grocery-Shopping-Made-Easy
 ```
 
-From the repository root, install the [dependencies](requirements.txt) for the app, search agent, RAG pipeline, evaluation, and tests.
+Install the [dependencies](requirements.txt) and try a product lookup.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python main.py search --offline "Which brands carry 10 kg atta?"
 ```
+
+The bundled catalog lists Aashirvaad Chapati Atta in 1 kg, 5 kg and 10 kg packs. These are listed sizes. Connect Supabase to check current stock.
 
 Run `python main.py --help` to list commands. After [database setup](basket_app/README.md), run `python main.py` or `python main.py serve` to start the web app.
 
@@ -29,21 +36,21 @@ Run `python main.py --help` to list commands. After [database setup](basket_app/
 | --- | --- | --- |
 | `serve` | [Web server](basket_app/server.py) | Start the FastAPI shop and analytics dashboard |
 | `setup` | [Database setup](basket_app/setup.py) | Create an administrator, seed data, or sync a Google Sheet |
-| `search` | [Catalog agent](RAG/rag_search_agent.py) | Search product records by keyword, brand, and pack size |
+| `search` | [Catalog search](RAG/pipeline.py) | Ask one question or chat about products, brands, stock and pack sizes |
 | `pipeline` | [Hybrid pipeline](RAG/pipeline.py) | Retrieve and rerank document chunks, then optionally generate an answer |
 | `evaluate` | [Ragas evaluation](RAG/evaluation.py) | Compare retrieval rankings and optionally score generated answers |
 
-Edit [RAG/prompt.py](RAG/prompt.py) to change the model instructions. The catalog agent uses `SEARCH_SYSTEM_PROMPT`. The hybrid pipeline uses `PIPELINE_SYSTEM_PROMPT` and `PIPELINE_USER_PROMPT`. Keep the `{evidence}` and `{question}` placeholders in the user template so each request includes its sources and question.
+`search` and `pipeline` use [RAGPipeline](RAG/pipeline.py) for LlamaIndex chunking, retrieval, reranking, chat memory and caching. The [CLI](RAG/cli.py) renders sources, answers and elapsed time with Rich. Edit [rag_prompts.py](RAG/rag_prompts.py) for generation templates and [rag_eval_prompt.py](RAG/rag_eval_prompt.py) for evaluation questions, references, benchmark templates and the fact-checking prompt. Keep the `{evidence}` and `{question}` placeholders in the user template.
 
 ## Search the catalog
 
-Try the [bundled catalog](basket_app/data/RAG_grocery_products.csv) without an API key or database.
+Start a conversation with the [bundled catalog](basket_app/data/RAG_grocery_products.csv). Ask `Show me chapati atta`, then `What about 5 kg?`.
 
 ```bash
-python main.py search --offline "Which brands carry 10 kg atta?"
+python main.py search --offline
 ```
 
-Omit the question to start an interactive session. See the [Market Basket guide](basket_app/README.md) for Google Sheets, live stock, and web app setup.
+Use `/reset` to clear chat and cached answers or `/quit` to leave. Catalog search keeps four turns. Inactive chat history and cached answers expire after one hour by default. Use `--no-rerank` to skip the cross-encoder. Offline search uses cached models, falling back to LlamaIndex BM25 if the embedding model is missing. See the [Market Basket guide](basket_app/README.md) for Google Sheets, live stock, and web app setup.
 
 ## Run the hybrid RAG pipeline
 

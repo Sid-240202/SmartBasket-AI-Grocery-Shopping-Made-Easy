@@ -7,39 +7,13 @@ import csv
 import json
 import math
 import os
-from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
 
 from dotenv import load_dotenv
 
 from .pipeline import CATALOG, DEFAULT_INDEX_DIR, PROJECT_ROOT, Hit, RAGPipeline
-
-
-@dataclass(frozen=True)
-class Case:
-    question: str
-    products: tuple[str, ...]
-    reference: str
-
-
-CASES = (
-    Case("Which brand carries 10 kg atta?", ("Chapati Atta",), "Aashirvaad lists 10 kg Chapati Atta."),
-    Case("What sizes of extra hot chilli powder are listed?", ("Chilli Powder",),
-         "Aekshea Chilli Powder comes in 100 g, 400 g and 1 kg packs."),
-    Case("What pairs with chana dal?", ("Chana Dal",),
-         "Cumin seeds (jeera), ghee and turmeric powder."),
-    Case("Which spice blend is described as authentic?", ("Garam Masala",),
-         "Aekshea Garam Masala is described as an authentic blend."),
-    Case("Which biscuits made from gram flour go with tea?", ("Besan Cookies",),
-         "Aekshea Besan Cookies pair with masala chai."),
-    Case("Which spices come in 400 g packs?", ("Chilli Powder", "Garam Masala"),
-         "Chilli Powder and Garam Masala both come in 400 g packs."),
-    Case("Which products list coriander powder as a pairing?", ("Chilli Powder", "Garam Masala"),
-         "Chilli Powder and Garam Masala both list coriander powder."),
-    Case("Which split peas are sold in a 2 kg bag?", ("Chana Dal",),
-         "Aekshea Chana Dal is listed in a 2 kg pack."),
-)
+from .rag_eval_prompt import CASES, Case
 
 
 FOODS = Path(__file__).with_name("benchmark") / "foods.csv"

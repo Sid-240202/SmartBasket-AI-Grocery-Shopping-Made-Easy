@@ -57,7 +57,7 @@ python main.py search --offline
 python main.py search --source supabase "Is chapati atta in stock?"
 ```
 
-Set `RAG_PRODUCT_SOURCE` to a local CSV or XLSX, or set `GOOGLE_SHEET_URL` for a published sheet. `--source` overrides the configured catalog. Local and Google Sheets CSV rows go through a temporary SQLite full-text index. The Supabase mode queries current active products and stock directly. `--offline` uses a local file and skips Gemini and Tavily. Without a Gemini key, the CLI answers with the retrieved evidence. Set `TAVILY_API_KEY` to enable web lookup when the catalog has no relevant results or a question asks about online listings. Use `--no-web` to disable that lookup.
+Set `RAG_PRODUCT_SOURCE` to a local CSV or XLSX, or set `GOOGLE_SHEET_URL` for a published sheet. `--source` overrides the configured catalog. All sources use the same in-memory LlamaIndex pipeline. Supabase mode checks active rows before each question and reindexes when the catalog changes. Chat expires after one idle hour and `/reset` also clears the answer cache. `--offline` uses a local file, skips Gemini and Tavily, and uses BM25 alone if the embedding model is unavailable. Without a Gemini key, the CLI answers with the retrieved evidence. Set `TAVILY_API_KEY` to enable web lookup when the catalog has no relevant results or a question asks about online listings. The LlamaIndex Tavily adapter requests advanced search with up to two results. Use `--no-web` to disable that lookup.
 
 ## Verification
 
