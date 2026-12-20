@@ -124,10 +124,14 @@ def remote(source):
 
 
 def default_source(offline):
-    configured = os.getenv("RAG_PRODUCT_SOURCE") or configured_google_sheet()
+    configured = os.getenv("RAG_PRODUCT_SOURCE")
     if configured and not (offline and remote(configured)):
         return configured
-    return "supabase" if not offline and os.getenv("SUPABASE_DB_URL") else str(CATALOG)
+    if offline:
+        return str(CATALOG)
+    if os.getenv("SUPABASE_DB_URL"):
+        return "supabase"
+    return configured_google_sheet() or str(CATALOG)
 
 
 @contextmanager

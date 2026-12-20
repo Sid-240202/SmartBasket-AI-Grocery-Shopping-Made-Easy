@@ -33,10 +33,11 @@ def ask(store, settings, question):
         exact = bool(name and f" {name} " in f" {normalized} ")
         name_brand = set(words(product["product_name"] + " " + product["brand"]))
         metadata = set(words(" ".join(product[key] for key in ("category", "subcategory", "keywords"))))
-        score = 100 * exact + 4 * len(set(terms) & name_brand) + len(set(terms) & metadata)
+        category_match = bool(terms and tuple(words(product["subcategory"])) == terms)
+        score = 100 * exact + 3 * category_match + 4 * len(set(terms) & name_brand) + len(set(terms) & metadata)
         if score:
             matches.append((score, product))
-    matches.sort(key=lambda match: (-match[0], match[1]["product_name"]))
+    matches.sort(key=lambda match: (-match[0], -bool(match[1]["stock"]), match[1]["product_id"]))
     products = [product for _, product in matches[:5]]
 
     if popular or (recommend and not terms):

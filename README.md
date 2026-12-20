@@ -6,7 +6,7 @@ The [LlamaIndex pipeline](RAG/pipeline.py) combines vector search and BM25, then
 
 ## Quick start
 
-Search the bundled catalog without a database, API key or model download.
+Search the 408-product bundled catalog without a database, API key or model download.
 
 Use Python 3.11 or later. For a fresh checkout, clone the repository and enter its directory.
 
@@ -69,8 +69,24 @@ The [pipeline](RAG/pipeline.py) defaults to the bundled CSV. Pass `--source path
 
 ## Evaluate with Ragas
 
+### Retrieval results
+
+Reranking the five hybrid candidates put a relevant product first on **74 of 80 USDA development queries**, up from 70. On the expanded grocery catalog, the first result matched a labeled product on **5 of 8 queries**, up from 4.
+
+| Dataset | Ranking | Top-1 hit rate | Precision@3 | Recall@3 |
+| --- | --- | ---: | ---: | ---: |
+| USDA development · 631 foods | Hybrid | 87.50% | 69.17% | 83.98% |
+| USDA development · 631 foods | Reranked | 92.50% | 72.08% | 86.52% |
+| Grocery smoke · 408 products | Hybrid | 50.00% | 20.83% | 62.50% |
+| Grocery smoke · 408 products | Reranked | 62.50% | 20.83% | 62.50% |
+
+These offline scores measure retrieval only. Top-1 counts questions where the first product was relevant. Ragas computes precision and recall from product names, averaged across questions. The [eight grocery cases](RAG/rag_eval_prompt.py) still use the original labels, so other relevant products added during the expansion can count as misses. The 240 held-out questions were excluded.
+
+### Reproduce the evaluation
+
 ```bash
-python main.py evaluate
+python main.py evaluate --split dev --output rag_index/dev.json
+python main.py evaluate --split smoke --output rag_index/smoke.json
 ```
 
 The [evaluation](RAG/evaluation.py) compares the top three results before and after reranking. It saves per-question rankings and averages to `rag_results.json`. Use `--output path/to/report.json` to choose a different file.
@@ -79,7 +95,6 @@ Retrieval evaluation defaults to 80 development questions over 631 unique foods.
 
 ```bash
 python main.py evaluate --split test --output rag_index/test.json
-python main.py evaluate --split smoke --output rag_index/smoke.json
 ```
 
 The [relevance matrix](RAG/benchmark/relevance.csv) has one row per question and one binary column per USDA food ID. Only [food records](RAG/benchmark/foods.csv) enter the index. Ragas scores unique product names. A family is the first comma-separated field of a USDA description. Family questions match all sampled members. Attribute questions require an additional exact field match within the family. These generated labels measure structured lookup. The questions reuse USDA wording and templates, so scores may overstate performance on natural shopper queries. Some families have more than three members, which limits recall at three.
